@@ -1,0 +1,55 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Bibliothèque numérique{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <header>
+        <h1><a href="{% url 'accueil' %}" class="logo">Bibliothèque numérique</a></h1>
+        <nav>
+            <a href="{% url 'accueil' %}" class="{% if request.resolver_match.url_name == 'accueil' %}actif{% endif %}">Accueil</a>
+            <a href="{% url 'auteurs' %}" class="{% if request.resolver_match.url_name == 'auteurs' %}actif{% endif %}">Auteurs</a>
+
+            {% if user.is_authenticated %}
+                <a href="{% url 'livres' %}" class="{% if request.resolver_match.url_name == 'livres' %}actif{% endif %}">Livres</a>
+                <a href="{% url 'ajouter_livre' %}" class="{% if request.resolver_match.url_name == 'ajouter_livre' %}actif{% endif %}">Ajouter un livre</a>
+                <a href="{% url 'emprunts' %}" class="{% if request.resolver_match.url_name == 'emprunts' %}actif{% endif %}">Emprunts</a>
+                {% if user.is_staff %}
+                    <a href="{% url 'admin:index' %}">Administration</a>
+                {% endif %}
+                <span class="utilisateur">{{ user.username }}{% if user.is_staff %} (admin){% endif %}</span>
+                <a href="{% url 'logout' %}">Déconnexion</a>
+            {% else %}
+                <a href="{% url 'login' %}" class="{% if request.resolver_match.url_name == 'login' %}actif{% endif %}">Connexion</a>
+                <a href="{% url 'inscription' %}" class="{% if request.resolver_match.url_name == 'inscription' %}actif{% endif %}">Inscription</a>
+            {% endif %}
+        </nav>
+    </header>
+
+    <main>
+        {% for m in messages %}
+            <div class="message {% if m.tags == 'error' %}erreur{% else %}succes{% endif %}">{{ m }}</div>
+        {% endfor %}
+        <div id="message" class="message"></div>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>Bibliothèque numérique - UMBB</p>
+    </footer>
+
+    <script>
+        // Statut de l'utilisateur, utilisé par le JavaScript pour l'affichage conditionnel
+        const UTILISATEUR = {
+            connecte: {{ user.is_authenticated|yesno:"true,false" }},
+            admin: {{ user.is_staff|yesno:"true,false" }},
+        };
+    </script>
+    <script src="{% static 'js/main.js' %}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

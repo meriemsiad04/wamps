@@ -1,0 +1,24 @@
+{% extends 'bib/base.html' %}
+
+{% block title %}Ajouter un livre{% endblock %}
+
+{% block content %}
+<h2>Ajouter un livre</h2>
+
+<form method="post" class="carte">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <div class="message erreur pleine-largeur">{{ form.non_field_errors|join:" " }}</div>
+    {% endif %}
+    {% for field in form %}
+        <label>{{ field.label }}
+            {{ field }}
+            {% for err in field.errors %}<span class="erreur-champ">{{ err }}</span>{% endfor %}
+        </label>
+    {% endfor %}
+    <div class="actions">
+        <button type="submit">Enregistrer</button>
+        <a href="{% url 'livres' %}" class="bouton btn-gris">Annuler</a>
+    </div>
+</form>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends 'comptes/ui/base.html' %}
+{% block title %}Livres{% endblock %}
+{% block acces %}connecte{% endblock %}
+
+{% block content %}
+<h1 id="titre-page">Livres</h1>
+
+<button type="button" id="btn-nouveau" data-role="bibliothecaire" hidden>+ Ajouter un livre</button>
+
+{# Bibliothécaire : ajout et modification #}
+<form id="form-livre" class="panneau grille" hidden>
+    <input type="hidden" name="id">
+    <label>Titre <input name="titre" required></label>
+    <label>ISBN <input name="isbn" maxlength="13" required></label>
+    <label>Date de publication <input type="date" name="date_publication" required></label>
+    <label>Nombre de pages <input type="number" name="nombre_pages" min="1" required></label>
+    <label>Auteur <select name="auteur" id="select-auteur" required></select></label>
+    <label class="case"><input type="checkbox" name="disponible" checked> Disponible</label>
+    <div class="actions">
+        <button type="submit">Enregistrer</button>
+        <button type="button" class="secondaire" id="btn-annuler">Annuler</button>
+    </div>
+</form>
+
+{# Lecteur : emprunt du livre choisi dans le tableau #}
+<form id="form-emprunt" class="panneau grille" hidden>
+    <input type="hidden" name="livre">
+    <h2 id="titre-emprunt"></h2>
+    <label>Date de retour prévue <input type="date" name="date_retour" required></label>
+    <div class="actions">
+        <button type="submit">Confirmer l'emprunt</button>
+        <button type="button" class="secondaire" id="btn-annuler-emprunt">Annuler</button>
+    </div>
+</form>
+
+<div class="tableau">
+    <table>
+        <thead><tr><th>Titre</th><th>Auteur</th><th>ISBN</th><th>Publication</th><th>Pages</th><th>Statut</th><th>Actions</th></tr></thead>
+        <tbody id="lignes"></tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const formLivre = document.getElementById('form-livre');
+const formEmprunt = document.getElementById('form-emprunt');
+
+async function chargerLivres() {
+    const livres = await api('/api/livres/');   // l'API filtre selon le rôle
+    remplirTableau('lignes', livres, 7, 'Aucun livre.', (l) => {
+        const actions = COMPTE.role === 'bibliothecaire'
+            ? [creerBouton('Modifier', () => ouvrirLivre(l), 'secondaire'),
+               creerBouton('Supprimer', () => supprimerLivre(l), 'danger')]
+            : [creerBouton('Emprunter', () => ouvrirEmprunt(l))];
+        return [l.titre, l.auteur_nom, l.isbn, l.date_publication, l.nombre_pages,
+                creerBadge(l.disponible ? 'Disponible' : 'Emprunté', l.disponible), actions];
+    });
+}
+
+// ----- Bibliothécaire -----
+function ouvrirLivre(livre) {   // livre = null pour un ajout
+    formLivre.reset();
+    formLivre.elements['id'].value = livre ? livre.id : '';
+    if (livre) {
+        ['titre', 'isbn', 'date_publication', 'nombre_pages', 'auteur']
+            .forEach(champ => { formLivre.elements[champ].value = livre[champ]; });
+        formLivre.elements['disponible'].checked = livre.disponible;
+    }
+    formLivre.hidden = false;
+    formLivre.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function supprimerLivre(livre) {
+    if (!confirm(`Supprimer « ${livre.titre} » ? Son historique d'emprunts sera aussi supprimé.`)) return;
+    await executer(() => api(`/api/livres/${livre.id}/`, 'DELETE'), 'Livre supprimé.', chargerLivres);
+}
+
+document.getElementById('btn-nouveau').addEventListener('click', () => ouvrirLivre(null));
+document.getElementById('btn-annuler').addEventListener('click', () => { formLivre.hidden = true; });
+
+formLivre.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { id, ...donnees } = formulaireEnObjet(formLivre);
+    await executer(
+        () => id ? api(`/api/livres/${id}/`, 'PUT', donnees) : api('/api/livres/', 'POST', donnees),
+        id ? 'Livre modifié.' : 'Livre ajouté.',
+        () => { formLivre.hidden = true; return chargerLivres(); });
+});
+
+// ----- Lecteur -----
+function ouvrirEmprunt(livre) {
+    formEmprunt.reset();
+    formEmprunt.elements['livre'].value = livre.id;
+    document.getElementById('titre-emprunt').textContent = `Emprunter « ${livre.titre} »`;
+    formEmprunt.elements['date_retour'].min = dateDans(0);
+    formEmprunt.elements['date_retour'].value = dateDans(14);   // proposé : 14 jours
+    formEmprunt.hidden = false;
+    formEmprunt.scrollIntoView({ behavior: 'smooth' });
+}
+
+document.getElementById('btn-annuler-emprunt').addEventListener('click', () => { formEmprunt.hidden = true; });
+
+formEmprunt.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    // le serveur rend lui-même le livre indisponible
+    await executer(() => api('/api/emprunts/', 'POST', formulaireEnObjet(formEmprunt)),
+        'Emprunt enregistré.',
+        () => { formEmprunt.hidden = true; return chargerLivres(); });
+});
+
+// attend que le compte soit connu avant d'afficher quoi que ce soit
+pret.then(async () => {
+    if (!COMPTE) return;
+    document.getElementById('titre-page').textContent =
+        COMPTE.role === 'bibliothecaire' ? 'Tous les livres' : 'Livres disponibles';
+    try {
+        if (COMPTE.role === 'bibliothecaire') {
+            const auteurs = await api('/api/auteurs/');
+            const select = document.getElementById('select-auteur');
+            auteurs.forEach(a => select.add(new Option(`${a.prenom} ${a.nom}`, a.id)));
+        }
+        await chargerLivres();
+    } catch (err) {
+        afficherMessage(err.message, 'erreur');
+    }
+});
+</script>
+{% endblock %}

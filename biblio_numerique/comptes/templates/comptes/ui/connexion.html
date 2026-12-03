@@ -1,0 +1,28 @@
+{% extends 'comptes/ui/base.html' %}
+{% block title %}Connexion{% endblock %}
+{% block acces %}invite{% endblock %}
+
+{% block content %}
+<form id="form-connexion" class="panneau etroit" method="post">
+    <h1>Connexion</h1>
+    <label>Nom d'utilisateur <input name="username" autocomplete="username" required></label>
+    <label>Mot de passe <input type="password" name="password" autocomplete="current-password" required></label>
+    <button type="submit">Se connecter</button>
+    <p class="discret">Pas de compte ? <a href="{% url 'inscription' %}">S'inscrire</a></p>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// envoie les identifiants à l'API, qui répond avec les jetons JWT
+document.getElementById('form-connexion').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        await seConnecter(formulaireEnObjet(e.target));
+        location.href = '/';
+    } catch (err) {
+        afficherMessage(err.statut === 401 ? "Nom d'utilisateur ou mot de passe incorrect." : err.message, 'erreur');
+    }
+});
+</script>
+{% endblock %}

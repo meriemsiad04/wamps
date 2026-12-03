@@ -1,0 +1,89 @@
+{% extends 'bib/base.html' %}
+
+{% block title %}Auteurs{% endblock %}
+
+{% block content %}
+<h2>Liste des auteurs</h2>
+
+{% if user.is_authenticated %}
+<button onclick="basculer('form-auteur')">+ Ajouter un auteur</button>
+{% else %}
+<p class="discret"><a href="{% url 'login' %}?next={{ request.path }}">Connectez-vous</a> pour ajouter un auteur.</p>
+{% endif %}
+
+<form id="form-auteur" class="carte cache">
+    <label>Nom <input type="text" name="nom" required></label>
+    <label>Prénom <input type="text" name="prenom" required></label>
+    <label>Nationalité <input type="text" name="nationality" required></label>
+    <label>Date de naissance <input type="date" name="date_naissance" required></label>
+    <div class="actions">
+        <button type="submit">Enregistrer</button>
+        <button type="button" class="btn-gris" onclick="basculer('form-auteur')">Annuler</button>
+    </div>
+</form>
+
+<table>
+    <thead>
+        <tr><th>ID</th><th>Nom</th><th>Prénom</th><th>Nationalité</th><th>Date de naissance</th><th>{% if user.is_staff %}Actions{% endif %}</th></tr>
+    </thead>
+    <tbody id="liste-auteurs">
+        <tr><td colspan="6">Chargement...</td></tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const API_AUTEURS = '/api/auteurs/';
+
+// GET : afficher la liste des auteurs
+async function chargerAuteurs() {
+    const auteurs = await api(API_AUTEURS);
+    const tbody = document.getElementById('liste-auteurs');
+    if (auteurs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6">Aucun auteur.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = '';
+    auteurs.forEach(a => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${a.id}</td><td></td><td></td><td></td><td>${a.date_naissance}</td>
+            <td>${UTILISATEUR.admin ? `<button class="btn-danger" onclick="supprimerAuteur(${a.id})">Supprimer</button>` : ''}</td>`;
+        // textContent évite l'injection de HTML
+        tr.children[1].textContent = a.nom;
+        tr.children[2].textContent = a.prenom;
+        tr.children[3].textContent = a.nationality;
+        tbody.appendChild(tr);
+    });
+}
+
+// POST : ajouter un auteur
+document.getElementById('form-auteur').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        await api(API_AUTEURS, 'POST', formToObject(e.target));
+        e.target.reset();
+        basculer('form-auteur');
+        afficherMessage('Auteur ajouté avec succès.');
+        chargerAuteurs();
+    } catch (err) {
+        afficherMessage(err.message, 'erreur');
+    }
+});
+
+// DELETE : supprimer un auteur
+async function supprimerAuteur(id) {
+    if (!confirm('Supprimer cet auteur ? Ses livres seront aussi supprimés.')) return;
+    try {
+        await api(API_AUTEURS + id + '/', 'DELETE');
+        afficherMessage('Auteur supprimé.');
+        chargerAuteurs();
+    } catch (err) {
+        afficherMessage(err.message, 'erreur');
+    }
+}
+
+chargerAuteurs();
+</script>
+{% endblock %}

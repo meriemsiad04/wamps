@@ -1,0 +1,36 @@
+{% extends 'comptes/ui/base.html' %}
+{% block title %}Emprunts{% endblock %}
+{% block acces %}connecte{% endblock %}
+
+{% block content %}
+<h1 id="titre-page">Emprunts</h1>
+<p data-role="lecteur" hidden><a href="{% url 'livres' %}">Emprunter un livre</a></p>
+
+<div class="tableau">
+    <table>
+        <thead><tr><th>Lecteur</th><th>Livre</th><th>Auteur</th><th>Emprunté le</th><th>Retour</th><th>Statut</th><th>Action</th></tr></thead>
+        <tbody id="lignes"></tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function chargerEmprunts() {
+    const emprunts = await api('/api/emprunts/');   // lecteur : seulement les siens
+    remplirTableau('lignes', emprunts, 7, 'Aucun emprunt.', (e) => [
+        e.nom_lecteur, e.livre_titre, e.auteur_nom, e.date_emprunt, e.date_retour,
+        creerBadge(e.retourne ? 'Retourné' : 'En cours', e.retourne),
+        e.retourne ? [] : creerBouton('Retourner', () => executer(
+            () => api(`/api/emprunts/${e.id}/retourner/`, 'POST'), 'Livre retourné.', chargerEmprunts)),
+    ]);
+}
+
+pret.then(() => {
+    if (!COMPTE) return;
+    document.getElementById('titre-page').textContent =
+        COMPTE.role === 'bibliothecaire' ? 'Tous les emprunts' : 'Mes emprunts';
+    chargerEmprunts().catch(err => afficherMessage(err.message, 'erreur'));
+});
+</script>
+{% endblock %}

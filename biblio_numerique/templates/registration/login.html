@@ -1,0 +1,22 @@
+{% extends 'bib/base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h2>Connexion</h2>
+<form method="post" class="carte">
+  {% csrf_token %}
+  <label>Nom d'utilisateur :</label>
+  <input type="text" name="username" required><br>
+
+  <label>Mot de passe :</label>
+  <input type="password" name="password" required><br>
+
+  <input type="hidden" name="next" value="{{ next }}">
+
+  <button type="submit">Se connecter</button>
+
+  {% if error %}
+    <p style="color:red;">{{ error }}</p>
+  {% endif %}
+</form>
+<p>Pas de compte ? <a href="{% url 'inscription' %}">S'inscrire</a></p>
+{% endblock %}

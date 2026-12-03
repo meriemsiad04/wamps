@@ -1,0 +1,22 @@
+{% extends 'bib/base.html' %}
+
+{% block title %}Accueil{% endblock %}
+
+{% block content %}
+<h2>Accueil</h2>
+
+<div class="carte-simple">
+{% if user.is_authenticated %}
+  <p>Bienvenue {{ user.username }} !</p>
+  <a href="{% url 'logout' %}">Deconnexion</a>
+  <p>
+    <a class="bouton" href="{% url 'livres' %}">Voir les livres</a>
+    <a class="bouton" href="{% url 'ajouter_livre' %}">Ajouter un livre</a>
+  </p>
+{% else %}
+  <p>Connectez-vous pour accéder aux livres.</p>
+  <a href="{% url 'login' %}">Se connecter</a>
+{% endif %}
+  <p class="discret">Variable de session <code>visites</code> : <strong>{{ visites }}</strong></p>
+</div>
+{% endblock %}

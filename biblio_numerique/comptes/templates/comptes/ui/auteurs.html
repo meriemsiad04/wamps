@@ -1,0 +1,47 @@
+{% extends 'comptes/ui/base.html' %}
+{% block title %}Auteurs{% endblock %}
+
+{% block content %}
+<h1>Auteurs</h1>
+
+{# formulaire réservé au bibliothécaire #}
+<form id="form-auteur" class="panneau grille" data-role="bibliothecaire" hidden>
+    <label>Nom <input name="nom" required></label>
+    <label>Prénom <input name="prenom" required></label>
+    <label>Nationalité <input name="nationality" required></label>
+    <label>Date de naissance <input type="date" name="date_naissance" required></label>
+    <div class="actions"><button type="submit">Ajouter l'auteur</button></div>
+</form>
+
+<div class="tableau">
+    <table>
+        <thead><tr><th>Nom</th><th>Prénom</th><th>Nationalité</th><th>Naissance</th><th>Actions</th></tr></thead>
+        <tbody id="lignes"></tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function chargerAuteurs() {
+    const auteurs = await api('/api/auteurs/');
+    remplirTableau('lignes', auteurs, 5, 'Aucun auteur.', (a) => [
+        a.nom, a.prenom, a.nationality, a.date_naissance,
+        COMPTE && COMPTE.role === 'bibliothecaire'
+            ? creerBouton('Supprimer', () => {
+                  if (confirm('Supprimer cet auteur ? Ses livres seront aussi supprimés.'))
+                      executer(() => api(`/api/auteurs/${a.id}/`, 'DELETE'), 'Auteur supprimé.', chargerAuteurs);
+              }, 'danger')
+            : [],
+    ]);
+}
+
+document.getElementById('form-auteur').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await executer(() => api('/api/auteurs/', 'POST', formulaireEnObjet(e.target)),
+        'Auteur ajouté.', () => { e.target.reset(); return chargerAuteurs(); });
+});
+
+pret.then(() => chargerAuteurs().catch(err => afficherMessage(err.message, 'erreur')));
+</script>
+{% endblock %}

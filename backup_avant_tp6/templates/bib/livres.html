@@ -1,0 +1,135 @@
+{% extends 'bib/base.html' %}
+
+{% block title %}Livres{% endblock %}
+
+{% block content %}
+<h2>Liste des livres</h2>
+
+<a href="{% url 'ajouter_livre' %}" class="bouton">+ Ajouter un livre</a>
+
+<form id="form-livre" class="carte cache">
+    <input type="hidden" name="id">
+    <label>Titre <input type="text" name="titre" required></label>
+    <label>ISBN <input type="text" name="isbn" maxlength="13" required></label>
+    <label>Date de publication <input type="date" name="date_publication" required></label>
+    <label>Nombre de pages <input type="number" name="nombre_pages" min="1" required></label>
+    <label>Auteur <select name="auteur" id="select-auteur" required></select></label>
+    <label>Disponible <input type="checkbox" name="disponible" checked></label>
+    <div class="actions">
+        <button type="submit" id="btn-enregistrer">Ajouter</button>
+        <button type="button" class="btn-gris" onclick="fermerFormulaire()">Annuler</button>
+    </div>
+</form>
+
+<table>
+    <thead>
+        <tr><th>ID</th><th>Titre</th><th>ISBN</th><th>Publication</th><th>Pages</th><th>Auteur</th><th>Disponible</th><th>{% if user.is_authenticated %}Actions{% endif %}</th></tr>
+    </thead>
+    <tbody id="liste-livres">
+        <tr><td colspan="8">Chargement...</td></tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const API_LIVRES = '/api/livres/';
+const form = document.getElementById('form-livre');
+let livres = [];
+
+// Remplit la liste déroulante des auteurs
+async function chargerAuteurs() {
+    const auteurs = await api('/api/auteurs/');
+    const select = document.getElementById('select-auteur');
+    select.innerHTML = '';
+    auteurs.forEach(a => select.add(new Option(a.prenom + ' ' + a.nom, a.id)));
+}
+
+// GET : afficher la liste des livres
+async function chargerLivres() {
+    livres = await api(API_LIVRES);
+    const tbody = document.getElementById('liste-livres');
+    if (livres.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8">Aucun livre.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = '';
+    livres.forEach(l => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${l.id}</td><td></td><td></td><td>${l.date_publication}</td><td>${l.nombre_pages}</td><td></td>
+            <td><span class="badge ${l.disponible ? 'ok' : 'non'}">${l.disponible ? 'Oui' : 'Non'}</span></td>
+            <td>
+                ${UTILISATEUR.connecte ? `<a href="#form-livre" class="bouton btn-modifier" onclick="modifierLivre(${l.id})">Modifier</a>` : ''}
+                ${UTILISATEUR.admin ? `<button class="btn-danger" onclick="supprimerLivre(${l.id})">Supprimer</button>` : ''}
+            </td>`;
+        tr.children[1].textContent = l.titre;
+        tr.children[2].textContent = l.isbn;
+        tr.children[5].textContent = l.auteur_nom;
+        tbody.appendChild(tr);
+    });
+}
+
+function ouvrirFormulaire() {
+    form.reset();
+    form.elements['id'].value = '';
+    document.getElementById('btn-enregistrer').textContent = 'Ajouter';
+    form.classList.remove('cache');
+}
+
+function fermerFormulaire() {
+    form.reset();
+    form.classList.add('cache');
+}
+
+// Lien "Modifier" : pré-remplit le formulaire, la soumission fera un PUT
+function modifierLivre(id) {
+    const l = livres.find(x => x.id === id);
+    form.classList.remove('cache');
+    form.elements['id'].value = l.id;
+    form.elements['titre'].value = l.titre;
+    form.elements['isbn'].value = l.isbn;
+    form.elements['date_publication'].value = l.date_publication;
+    form.elements['nombre_pages'].value = l.nombre_pages;
+    form.elements['auteur'].value = l.auteur;
+    form.elements['disponible'].checked = l.disponible;
+    document.getElementById('btn-enregistrer').textContent = 'Mettre à jour';
+}
+
+// POST (ajout) ou PUT (modification)
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = formToObject(form);
+    const id = data.id;
+    delete data.id;
+    try {
+        if (id) {
+            await api(API_LIVRES + id + '/', 'PUT', data);
+            afficherMessage('Livre modifié avec succès.');
+        } else {
+            await api(API_LIVRES, 'POST', data);
+            afficherMessage('Livre ajouté avec succès.');
+        }
+        fermerFormulaire();
+        chargerLivres();
+    } catch (err) {
+        afficherMessage(err.message, 'erreur');
+    }
+});
+
+// DELETE : supprimer un livre
+async function supprimerLivre(id) {
+    if (!confirm('Supprimer ce livre ?')) return;
+    try {
+        await api(API_LIVRES + id + '/', 'DELETE');
+        afficherMessage('Livre supprimé.');
+        chargerLivres();
+    } catch (err) {
+        afficherMessage(err.message, 'erreur');
+    }
+}
+
+chargerAuteurs();
+chargerLivres();
+</script>
+{% endblock %}

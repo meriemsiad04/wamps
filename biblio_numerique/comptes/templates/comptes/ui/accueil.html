@@ -1,0 +1,27 @@
+{% extends 'comptes/ui/base.html' %}
+
+{% block content %}
+{# une section par rôle ; app.js n'affiche que la bonne #}
+<section class="panneau" data-role="visiteur" hidden>
+    <h1>Bienvenue</h1>
+    <p>Connectez-vous pour consulter les livres et gérer vos emprunts.</p>
+    <a class="bouton" href="{% url 'connexion' %}">Se connecter</a>
+    <a class="bouton secondaire" href="{% url 'inscription' %}">Créer un compte</a>
+</section>
+
+<section class="panneau" data-role="lecteur" hidden>
+    <h1>Espace lecteur</h1>
+    <p>Consultez les livres disponibles, empruntez-les et suivez vos emprunts.</p>
+    <a class="bouton" href="{% url 'livres' %}">Livres disponibles</a>
+    <a class="bouton secondaire" href="{% url 'emprunts' %}">Mes emprunts</a>
+</section>
+
+<section class="panneau" data-role="bibliothecaire" hidden>
+    <h1>Espace bibliothécaire</h1>
+    <p>Gérez le catalogue et suivez tous les emprunts.</p>
+    <a class="bouton" href="{% url 'livres' %}">Gérer les livres</a>
+    <a class="bouton secondaire" href="{% url 'emprunts' %}">Tous les emprunts</a>
+</section>
+
+<p class="discret">Visites pendant cette session : <strong>{{ visites }}</strong></p>
+{% endblock %}

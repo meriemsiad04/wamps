@@ -1,0 +1,114 @@
+{% extends 'bib/base.html' %}
+
+{% block title %}Emprunts{% endblock %}
+
+{% block content %}
+<h2>Liste des emprunts</h2>
+
+<button onclick="basculer('form-emprunt')">+ Nouvel emprunt</button>
+
+<form id="form-emprunt" class="carte cache">
+    <label>Nom du lecteur <input type="text" name="nom_lecteur" required></label>
+    <label>Livre <select name="livre" id="select-livre" required></select></label>
+    <label>Date d'emprunt <input type="date" name="date_emprunt" required></label>
+    <label>Date de retour prévue <input type="date" name="date_retour" required></label>
+    <div class="actions">
+        <button type="submit">Enregistrer</button>
+        <button type="button" class="btn-gris" onclick="basculer('form-emprunt')">Annuler</button>
+    </div>
+</form>
+
+<table>
+    <thead>
+        <tr><th>Lecteur</th><th>Livre</th><th>Auteur</th><th>Date d'emprunt</th><th>Date de retour</th><th>Statut</th><th>Action</th></tr>
+    </thead>
+    <tbody id="liste-emprunts">
+        <tr><td colspan="7">Chargement...</td></tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const API_EMPRUNTS = '/api/emprunts/';
+let emprunts = [];
+
+// Remplit la liste déroulante avec les livres disponibles
+async function chargerLivres() {
+    const livres = await api('/api/livres/');
+    const select = document.getElementById('select-livre');
+    select.innerHTML = '';
+    livres.filter(l => l.disponible)
+          .forEach(l => select.add(new Option(l.titre + ' (' + l.auteur_nom + ')', l.id)));
+}
+
+// GET : afficher tous les emprunts
+async function chargerEmprunts() {
+    emprunts = await api(API_EMPRUNTS);
+    const tbody = document.getElementById('liste-emprunts');
+    if (emprunts.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7">Aucun emprunt.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = '';
+    emprunts.forEach(e => {
+        const bouton = e.retourne
+            ? ''
+            : '<button onclick="marquerRetourne(' + e.id + ')">Marquer comme retourné</button>';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td></td><td></td><td></td><td>${e.date_emprunt}</td><td>${e.date_retour}</td>
+            <td><span class="badge ${e.retourne ? 'ok' : 'non'}">${e.retourne ? 'Retourné' : 'En cours'}</span></td>
+            <td>${bouton}</td>`;
+        tr.children[0].textContent = e.nom_lecteur;
+        tr.children[1].textContent = e.livre_titre;
+        tr.children[2].textContent = e.auteur_nom;
+        tbody.appendChild(tr);
+    });
+}
+
+// POST : enregistrer un nouvel emprunt (le livre devient indisponible)
+document.getElementById('form-emprunt').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const data = formToObject(ev.target);
+    try {
+        await api(API_EMPRUNTS, 'POST', data);
+        await api('/api/livres/' + data.livre + '/', 'PATCH', { disponible: false });
+        ev.target.reset();
+        basculer('form-emprunt');
+        afficherMessage('Emprunt enregistré.');
+        chargerEmprunts();
+        chargerLivres();
+    } catch (err) {
+        afficherMessage(err.message, 'erreur');
+    }
+});
+
+// PUT : marquer un emprunt comme retourné (le livre redevient disponible)
+async function marquerRetourne(id) {
+    const e = emprunts.find(x => x.id === id);
+    const aujourdhui = new Date().toISOString().slice(0, 10);
+    try {
+        await api(API_EMPRUNTS + id + '/', 'PUT', {
+            nom_lecteur: e.nom_lecteur,
+            livre: e.livre,
+            date_emprunt: e.date_emprunt,
+            date_retour: aujourdhui,
+            retourne: true,
+        });
+        await api('/api/livres/' + e.livre + '/', 'PATCH', { disponible: true });
+        afficherMessage('Emprunt marqué comme retourné.');
+        chargerEmprunts();
+        chargerLivres();
+    } catch (err) {
+        afficherMessage(err.message, 'erreur');
+    }
+}
+
+// Date du jour par défaut pour l'emprunt
+document.querySelector('[name=date_emprunt]').value = new Date().toISOString().slice(0, 10);
+
+chargerLivres();
+chargerEmprunts();
+</script>
+{% endblock %}

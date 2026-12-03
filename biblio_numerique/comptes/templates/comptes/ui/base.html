@@ -1,0 +1,37 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Accueil{% endblock %} · Bibliothèque numérique</title>
+    <link rel="stylesheet" href="{% static 'comptes/ui/app.css' %}">
+</head>
+{# data-acces : "public", "connecte" (page réservée) ou "invite" (connexion / inscription) #}
+<body data-acces="{% block acces %}public{% endblock %}">
+    <header>
+        <a href="{% url 'accueil' %}" class="logo">Bibliothèque numérique</a>
+        {# data-role : visible seulement pour ces rôles (voir app.js) #}
+        <nav>
+            <a href="{% url 'accueil' %}">Accueil</a>
+            <a href="{% url 'auteurs' %}">Auteurs</a>
+            <a href="{% url 'livres' %}" data-role="lecteur bibliothecaire" hidden>Livres</a>
+            <a href="{% url 'emprunts' %}" data-role="lecteur bibliothecaire" hidden>Emprunts</a>
+            <a href="{% url 'connexion' %}" data-role="visiteur" hidden>Connexion</a>
+            <a href="{% url 'inscription' %}" data-role="visiteur" hidden>Inscription</a>
+            <span id="qui" class="qui" data-role="lecteur bibliothecaire" hidden></span>
+            <button type="button" id="deconnexion" class="secondaire" data-role="lecteur bibliothecaire" hidden>Déconnexion</button>
+        </nav>
+    </header>
+
+    <main>
+        <div id="message" role="status" aria-live="polite"></div>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>Bibliothèque numérique - UMBB</footer>
+
+    <script src="{% static 'comptes/ui/app.js' %}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
